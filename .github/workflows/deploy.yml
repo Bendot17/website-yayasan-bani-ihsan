@@ -20,8 +20,34 @@ jobs:
         with:
           node-version: 22
 
+      - name: Ekstrak ZIP website
+        run: |
+          mkdir -p website
+          ZIP_FILE=$(find . -maxdepth 1 -type f -name "*.zip" | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "File ZIP website tidak ditemukan!"
+            exit 1
+          fi
+          unzip -q "$ZIP_FILE" -d website
+          if [ -f website/index.html ]; then
+            DEPLOY_DIR="website"
+          else
+            INDEX_FILE=$(find website -name index.html -type f | head -n 1)
+            if [ -z "$INDEX_FILE" ]; then
+              echo "index.html tidak ditemukan di dalam ZIP!"
+              exit 1
+            fi
+            DEPLOY_DIR=$(dirname "$INDEX_FILE")
+          fi
+          echo "DEPLOY_DIR=$DEPLOY_DIR" >> "$GITHUB_ENV"
+          echo "Folder website: $DEPLOY_DIR"
+
+      - name: Periksa halaman utama
+        run: |
+          test -f "$DEPLOY_DIR/index.html"
+
       - name: Deploy ke Cloudflare Pages
-        run: npx wrangler@latest pages deploy . --project-name yayasan-bani-ihsan --branch main
+        run: npx wrangler@latest pages deploy "$DEPLOY_DIR" --project-name yayasan-bani-ihsan --branch main
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
