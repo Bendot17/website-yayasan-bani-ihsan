@@ -7,6 +7,9 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -20,34 +23,45 @@ jobs:
         with:
           node-version: 22
 
-      - name: Ekstrak ZIP website
+      - name: Periksa dan Ekstrak ZIP Website
         run: |
-          mkdir -p website
-          ZIP_FILE=$(find . -maxdepth 1 -type f -name "*.zip" | head -n 1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "File ZIP website tidak ditemukan!"
+          ZIP_FILE="./Website_Yayasan_Bani_Ihsan_SIAP_UPLOAD.zip"
+
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ERROR: File ZIP website tidak ditemukan!"
             exit 1
           fi
-          unzip -q "$ZIP_FILE" -d website
-          if [ -f website/index.html ]; then
-            DEPLOY_DIR="website"
-          else
-            INDEX_FILE=$(find website -name index.html -type f | head -n 1)
-            if [ -z "$INDEX_FILE" ]; then
-              echo "index.html tidak ditemukan di dalam ZIP!"
-              exit 1
-            fi
-            DEPLOY_DIR=$(dirname "$INDEX_FILE")
-          fi
-          echo "DEPLOY_DIR=$DEPLOY_DIR" >> "$GITHUB_ENV"
-          echo "Folder website: $DEPLOY_DIR"
 
-      - name: Periksa halaman utama
+          echo "Memeriksa file ZIP..."
+          unzip -t "$ZIP_FILE"
+
+          mkdir -p website
+          unzip -q "$ZIP_FILE" -d website
+
+          echo "Mencari index.html..."
+
+          INDEX_FILE=$(find website -type f -name index.html | head -n 1)
+
+          if [ -z "$INDEX_FILE" ]; then
+            echo "ERROR: index.html tidak ditemukan!"
+            exit 1
+          fi
+
+          DEPLOY_DIR=$(dirname "$INDEX_FILE")
+
+          echo "Folder website ditemukan: $DEPLOY_DIR"
+          echo "DEPLOY_DIR=$DEPLOY_DIR" >> "$GITHUB_ENV"
+
+      - name: Periksa Halaman Utama
         run: |
           test -f "$DEPLOY_DIR/index.html"
+          echo "index.html berhasil ditemukan."
 
       - name: Deploy ke Cloudflare Pages
-        run: npx wrangler@latest pages deploy "$DEPLOY_DIR" --project-name yayasan-bani-ihsan --branch main
+        run: |
+          npx wrangler@latest pages deploy "$DEPLOY_DIR" \
+            --project-name yayasan-bani-ihsan \
+            --branch main
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
